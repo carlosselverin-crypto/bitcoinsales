@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CryptoBeta X</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{--green:#00ff88;--bg:#0b0f0d;--card:#111;--muted:#8aa39a}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Arial;background:var(--bg);color:#fff}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 22px;background:#000;border-bottom:1px solid #0f3}
+header h1{color:var(--green);font-size:20px}
+nav a{color:#fff;margin:0 10px;text-decoration:none;font-size:14px;opacity:.9}
+.container{padding:16px;max-width:1200px;margin:auto}
+.grid{display:grid;grid-template-columns:1fr 320px;gap:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.card{background:var(--card);padding:14px;border-radius:10px;border:1px solid #0f3a;cursor:pointer}
+.card:hover{box-shadow:0 0 10px var(--green)}
+.price{color:var(--green);font-weight:bold}
+.panel{background:var(--card);border-radius:10px;padding:14px;border:1px solid #0f3a}
+.row{display:flex;justify-content:space-between;align-items:center}
+.small{font-size:12px;color:var(--muted)}
+input,select{width:100%;padding:10px;margin-top:8px;background:#000;border:1px solid #0f3;color:#fff;border-radius:6px}
+button{width:100%;padding:10px;margin-top:10px;background:var(--green);border:none;border-radius:6px;font-weight:bold;cursor:pointer}
+button.secondary{background:#222;color:#fff;border:1px solid #0f3}
+.tabs{display:flex;gap:8px;margin-bottom:8px}
+.tab{flex:1;text-align:center;padding:8px;border:1px solid #0f3;border-radius:6px;cursor:pointer}
+.tab.active{background:var(--green);color:#000}
+.hidden{display:none}
+.balance{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.badge{background:#111;border:1px solid #0f3a;border-radius:10px;padding:10px}
+.table{width:100%;border-collapse:collapse;font-size:13px}
+.table th,.table td{padding:8px;border-bottom:1px solid #0f3a;text-align:left}
+footer{padding:20px;text-align:center;color:#7a8}
+</style>
+</head>
+<body>
+<header>
+<h1>CryptoBeta X</h1>
+<nav>
+<a href="#" onclick="goHome()">Home</a>
+<a href="#" onclick="showPortfolio()">Carteira</a>
+</nav>
+</header>
+
+<div class="container">
+<div class="balance">
+<div class="badge"><div class="small">Saldo BRL (teste)</div><div id="balanceBRL">R$ 3.900,00</div></div>
+<div class="badge"><div class="small">Valor em cripto</div><div id="portfolioValue">R$ 0,00</div></div>
+</div>
+
+<div id="home">
+<div class="cards" id="cards">
+<div class="card" onclick="openAsset('BTC','Bitcoin')"><div class="row"><b>Bitcoin</b><span class="small">BTC</span></div><div class="price" id="btc"></div></div>
+<div class="card" onclick="openAsset('ETH','Ethereum')"><div class="row"><b>Ethereum</b><span class="small">ETH</span></div><div class="price" id="eth"></div></div>
+<div class="card" onclick="openAsset('SOL','Solana')"><div class="row"><b>Solana</b><span class="small">SOL</span></div><div class="price" id="sol"></div></div>
+</div>
+</div>
+
+<div id="tradeView" class="hidden">
+<button class="secondary" onclick="goHome()">← Voltar</button>
+<div class="grid" style="margin-top:10px">
+<div class="panel">
+<div class="row"><h3 id="assetName">Asset</h3><span class="small">Simulação</span></div>
+<canvas id="chart"></canvas>
+</div>
+
+<div class="panel">
+<div class="tabs">
+<div id="buyTab" class="tab active" onclick="setTab('buy')">Comprar</div>
+<div id="sellTab" class="tab" onclick="setTab('sell')">Vender</div>
+</div>
+
+<div id="buyBox">
+<label class="small">Valor (R$)</label>
+<input id="buyValue" type="number" placeholder="Ex: 500">
+<button onclick="buy()">Comprar (teste)</button>
+</div>
+
+<div id="sellBox" class="hidden">
+<label class="small">Quantidade</label>
+<input id="sellQty" type="number" placeholder="Ex: 0.01">
+<button onclick="sell()">Vender (teste)</button>
+</div>
+
+<p id="msg" class="small"></p>
+</div>
+</div>
+</div>
+
+<div id="portfolio" class="hidden">
+<button class="secondary" onclick="goHome()">← Voltar</button>
+<div class="panel" style="margin-top:10px">
+<h3>Carteira (simulação)</h3>
+<table class="table">
+<thead><tr><th>Ativo</th><th>Qtd</th></tr></thead>
+<tbody id="wallet"></tbody>
+</table>
+</div>
+</div>
+</div>
+
+<footer>Projeto educacional - sem operações reais</footer>
+
+<script>
+// --- Estado ---
+let prices = {BTC:0,ETH:0,SOL:0};
+let brl = 3900; // saldo inicial pedido
+let wallet = {BTC:0,ETH:0,SOL:0};
+let current = 'BTC';
+let chart;
+
+// --- Utils ---
+const fmtBRL = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const fmtUSD = v => '$ ' + v.toFixed(2);
+
+function randomPrice(){return Math.random()*50000+1000}
+
+function updatePrices(){
+ prices.BTC=randomPrice();
+ prices.ETH=randomPrice();
+ prices.SOL=randomPrice();
+ document.getElementById('btc').innerText=fmtUSD(prices.BTC);
+ document.getElementById('eth').innerText=fmtUSD(prices.ETH);
+ document.getElementById('sol').innerText=fmtUSD(prices.SOL);
+ updatePortfolioValue();
+}
+setInterval(updatePrices,2000); updatePrices();
+
+function updateBalances(){
+ document.getElementById('balanceBRL').innerText = fmtBRL(brl);
+ updatePortfolioValue();
+ renderWallet();
+}
+
+function updatePortfolioValue(){
+ let total = wallet.BTC*prices.BTC + wallet.ETH*prices.ETH + wallet.SOL*prices.SOL;
+ document.getElementById('portfolioValue').innerText = fmtBRL(total);
+}
+
+function renderWallet(){
+ const tb = document.getElementById('wallet');
+ tb.innerHTML='';
+ Object.keys(wallet).forEach(k=>{
+  if(wallet[k]>0){
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${k}</td><td>${wallet[k].toFixed(6)}</td>`;
+    tb.appendChild(tr);
+  }
+ });
+}
+
+// --- Navegação ---
+function goHome(){
+ document.getElementById('home').classList.remove('hidden');
+ document.getElementById('tradeView').classList.add('hidden');
+ document.getElementById('portfolio').classList.add('hidden');
+}
+function showPortfolio(){
+ document.getElementById('home').classList.add('hidden');
+ document.getElementById('tradeView').classList.add('hidden');
+ document.getElementById('portfolio').classList.remove('hidden');
+ renderWallet();
+}
+
+// --- Trade view ---
+function openAsset(sym,name){
+ current=sym;
+ document.getElementById('assetName').innerText = name + ' ('+sym+')';
+ document.getElementById('home').classList.add('hidden');
+ document.getElementById('portfolio').classList.add('hidden');
+ document.getElementById('tradeView').classList.remove('hidden');
+ drawChart();
+}
+
+function setTab(t){
+ document.getElementById('buyTab').classList.toggle('active',t==='buy');
+ document.getElementById('sellTab').classList.toggle('active',t==='sell');
+ document.getElementById('buyBox').classList.toggle('hidden',t!=='buy');
+ document.getElementById('sellBox').classList.toggle('hidden',t!=='sell');
+}
+
+function drawChart(){
+ const data = Array.from({length:30},()=>Math.random()*100);
+ const ctx = document.getElementById('chart').getContext('2d');
+ if(chart) chart.destroy();
+ chart = new Chart(ctx,{type:'line',data:{labels:data.map((_,i)=>i+1),datasets:[{data,borderColor:'#00ff88',tension:.3}]},options:{plugins:{legend:{display:false}}}});
+}
+
+// --- Simulação de ordens ---
+function buy(){
+ const v = parseFloat(document.getElementById('buyValue').value||0);
+ if(v<=0) return msg('Digite um valor válido');
+ if(v>brl) return msg('Saldo insuficiente');
+ const price = prices[current];
+ const qty = v/price;
+ wallet[current]+=qty;
+ brl-=v;
+ updateBalances();
+ msg('Compra simulada executada');
+}
+
+function sell(){
+ const q = parseFloat(document.getElementById('sellQty').value||0);
+ if(q<=0) return msg('Digite uma quantidade válida');
+ if(q>wallet[current]) return msg('Você não possui essa quantidade');
+ const price = prices[current];
+ const v = q*price;
+ wallet[current]-=q;
+ brl+=v;
+ updateBalances();
+ msg('Venda simulada executada');
+}
+
+function msg(t){document.getElementById('msg').innerText=t}
+
+updateBalances();
+</script>
+</body>
+</html>
